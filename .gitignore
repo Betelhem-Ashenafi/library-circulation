@@ -1,0 +1,4 @@
+server/target/
+.idea/
+*.iml
+.vscode/
