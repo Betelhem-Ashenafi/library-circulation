@@ -6,4 +6,6 @@ public interface LoanRepository extends JpaRepository<Loan, Long> {
 
 	boolean existsByBook_IdAndReturnedDateIsNull(Long bookId);
 
+	boolean existsByMember_IdAndReturnedDateIsNull(Long memberId);
+
 }
