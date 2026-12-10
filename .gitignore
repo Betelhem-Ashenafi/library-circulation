@@ -2,3 +2,4 @@ server/target/
 .idea/
 *.iml
 .vscode/
+server/src/main/resources/application-local.properties
