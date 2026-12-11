@@ -4,6 +4,7 @@ import java.util.List;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.library.common.ApiException;
 import com.library.loan.LoanRepository;
@@ -63,11 +64,13 @@ public class BookService {
 		return bookRepository.save(book);
 	}
 
+	@Transactional
 	public void delete(Long id) {
 		Book book = getById(id);
 		if (loanRepository.existsByBook_IdAndReturnedDateIsNull(book.getId())) {
 			throw new ApiException(HttpStatus.CONFLICT, "Book has an open loan");
 		}
+		loanRepository.deleteByBook_Id(book.getId());
 		bookRepository.delete(book);
 	}
 
