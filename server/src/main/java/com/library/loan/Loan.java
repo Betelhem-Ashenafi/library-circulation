@@ -43,6 +43,9 @@ public class Loan {
 	@Column(nullable = false)
 	private int fee;
 
+	@Column(name = "reminder_sent_on")
+	private LocalDate reminderSentOn;
+
 	public Long getId() {
 		return id;
 	}
@@ -93,6 +96,14 @@ public class Loan {
 
 	public void setFee(int fee) {
 		this.fee = fee;
+	}
+
+	public LocalDate getReminderSentOn() {
+		return reminderSentOn;
+	}
+
+	public void setReminderSentOn(LocalDate reminderSentOn) {
+		this.reminderSentOn = reminderSentOn;
 	}
 
 }
