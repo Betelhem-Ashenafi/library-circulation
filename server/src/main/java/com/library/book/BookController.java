@@ -1,6 +1,7 @@
 package com.library.book;
 
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -37,6 +38,11 @@ public class BookController {
 	@GetMapping
 	public List<Book> list(@RequestParam(name = "q", required = false) String query) {
 		return bookService.search(query);
+	}
+
+	@GetMapping("/next-isbn")
+	public Map<String, String> nextIsbn() {
+		return Map.of("isbn", bookService.nextIsbn());
 	}
 
 	@GetMapping("/{id}")

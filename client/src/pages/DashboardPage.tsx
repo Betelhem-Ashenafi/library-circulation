@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ArrowUpRight, Library } from 'lucide-react'
 import { apiFetch } from '../api'
+import { localToday } from '../dates'
 import type { Book, Member, Page, Loan } from '../types'
 
 type DashboardPageProps = {
@@ -49,7 +50,7 @@ export default function DashboardPage({ setPage }: DashboardPageProps) {
     })
     .sort((a, b) => b.borrowedDate.localeCompare(a.borrowedDate))
 
-  const today = new Date().toISOString().slice(0, 10)
+  const today = localToday()
 
   const dueTodayLoans = loans
     .filter((loan) => !loan.returnedDate && loan.dueDate === today)
@@ -59,7 +60,7 @@ export default function DashboardPage({ setPage }: DashboardPageProps) {
     <div className="page">
       <div className="page-heading reference-heading">
         <div><h1>Dashboard Overview & Circulation Desk</h1></div>
-        <time>{new Date().toISOString().slice(0, 10)}</time>
+        <time>{localToday()}</time>
       </div>
 
       {loading ? <div className="loading-card">Loading overview...</div> : (

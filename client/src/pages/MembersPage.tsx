@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Check, Eye, Pencil, Plus, Search, Trash2, Users, X } from 'lucide-react'
 import { apiFetch } from '../api'
+import { localToday } from '../dates'
 import type { Member } from '../types'
 
 type MemberLoan = {
@@ -111,7 +112,7 @@ export default function MembersPage() {
     setMemberLoansLoading(true)
 
     try {
-      const response = await apiFetch(`/members/${member.id}/loans`)
+      const response = await apiFetch(`/members/${member.id}/loans?all=true`)
       if (!response.ok) throw new Error('Unable to load member loans')
       setMemberLoans(await response.json())
     } catch (err) {
@@ -126,7 +127,7 @@ export default function MembersPage() {
     <div className="page">
       <div className="page-heading reference-heading">
         <div><h1>Members Register & Management</h1></div>
-        <time>{new Date().toISOString().slice(0, 10)}</time>
+        <time>{localToday()}</time>
       </div>
 
       <div className="table-toolbar">
@@ -211,9 +212,9 @@ function MemberLoansModal({ member, loans, loading, onClose }: { member: Member;
       setLoanItems((items) => items.map((item) => item.id === loan.id ? returned : item))
       setSelectedLoan(returned)
 
-      const openResponse = await apiFetch(`/members/${member.id}/loans`)
-      if (openResponse.ok) {
-        setLoanItems(await openResponse.json())
+      const historyResponse = await apiFetch(`/members/${member.id}/loans?all=true`)
+      if (historyResponse.ok) {
+        setLoanItems(await historyResponse.json())
       }
     } catch (err) {
       setReturnError(err instanceof Error ? err.message : 'Unable to return loan')
@@ -254,7 +255,7 @@ function MemberLoansModal({ member, loans, loading, onClose }: { member: Member;
                 <div><strong>Loan #{loan.id}</strong><span>Book ID: {loan.bookId}</span></div>
                 <div><span>Borrowed {loan.borrowedDate}</span><span>Due {loan.dueDate}</span></div>
                 {loan.returnedDate ? (
-                  <span className="status available">Returned</span>
+                  <button type="button" className="open-loan-button" onClick={() => setSelectedLoan(loan)}>Returned</button>
                 ) : (
                   <button type="button" className="open-loan-button" onClick={() => setSelectedLoan(loan)}>Open loan</button>
                 )}

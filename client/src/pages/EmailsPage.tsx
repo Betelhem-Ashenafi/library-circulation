@@ -1,66 +1,28 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Mail, Clock3, RefreshCw, Send } from 'lucide-react'
 import { apiFetch } from '../api'
-import type { Book, Member } from '../types'
-
-type Loan = {
-  id: number
-  bookId: number
-  memberId: number
-  borrowedDate: string
-  dueDate: string
-  returnedDate: string | null
-  fee: number
-}
-
-type ReminderRow = {
-  loanId: number
-  memberId: number
-  memberName: string
-  email: string
-  bookTitle: string
-  dueDate: string
-}
+import { localToday } from '../dates'
+import type { Reminder } from '../types'
 
 export default function EmailsPage() {
-  const [members, setMembers] = useState<Member[]>([])
-  const [books, setBooks] = useState<Book[]>([])
-  const [loans, setLoans] = useState<Loan[]>([])
+  const [reminders, setReminders] = useState<Reminder[]>([])
   const [loading, setLoading] = useState(true)
+  const [sending, setSending] = useState(false)
   const [message, setMessage] = useState('')
-  const today = new Date().toISOString().slice(0, 10)
+  const today = localToday()
 
-  async function loadData() {
-    setLoading(true)
-    setMessage('')
+  async function loadData(showLoading = true) {
+    if (showLoading) setLoading(true)
+    if (showLoading) setMessage('')
 
     try {
-      const [memberResponse, bookResponse] = await Promise.all([
-        apiFetch('/members'),
-        apiFetch('/books'),
-      ])
-
-      if (!memberResponse.ok) throw new Error('Unable to load members')
-      if (!bookResponse.ok) throw new Error('Unable to load books')
-
-      const memberData = await memberResponse.json() as Member[]
-      const bookData = await bookResponse.json() as Book[]
-      setMembers(memberData)
-      setBooks(bookData)
-
-      const loanResponses = await Promise.all(
-        memberData.map((member) => apiFetch(`/members/${member.id}/loans`)),
-      )
-
-      const loanGroups = await Promise.all(
-        loanResponses.map(async (response) => response.ok ? await response.json() as Loan[] : []),
-      )
-
-      setLoans(loanGroups.flat())
+      const response = await apiFetch('/reminders')
+      if (!response.ok) throw new Error('Unable to load reminder data')
+      setReminders(await response.json() as Reminder[])
     } catch (err) {
       setMessage(err instanceof Error ? err.message : 'Unable to load reminder data')
     } finally {
-      setLoading(false)
+      if (showLoading) setLoading(false)
     }
   }
 
@@ -68,79 +30,67 @@ export default function EmailsPage() {
     loadData()
   }, [])
 
-  const reminders = useMemo<ReminderRow[]>(() => {
-    return loans
-      .filter((loan) => !loan.returnedDate && loan.dueDate === today)
-      .map((loan) => {
-        const member = members.find((item) => item.id === loan.memberId)
-        const book = books.find((item) => item.id === loan.bookId)
-        return {
-          loanId: loan.id,
-          memberId: loan.memberId,
-          memberName: member?.name || `Member ID ${loan.memberId}`,
-          email: member?.email || '',
-          bookTitle: book?.title || `Book ID ${loan.bookId}`,
-          dueDate: loan.dueDate,
-        }
-      })
-  }, [loans, members, books, today])
-
-  function sentKey(loanId: number) {
-    return `due_reminder_sent_${today}_${loanId}`
+  function isSent(reminder: Reminder) {
+    return Boolean(reminder.reminderSentOn)
   }
 
-  function isSent(loanId: number) {
-    return localStorage.getItem(sentKey(loanId)) === 'true'
-  }
-
-  function openEmail(row: ReminderRow) {
-    if (!row.email) {
+  async function sendOne(reminder: Reminder) {
+    if (!reminder.email) {
       setMessage('This member does not have an email address.')
       return
     }
 
-    const messagePreview = `${row.bookTitle} is due today. Please return it.`
-    const subject = encodeURIComponent(`Book due today: ${row.bookTitle}`)
-    const body = encodeURIComponent(messagePreview)
+    setSending(true)
+    setMessage('')
 
-    window.location.href = `mailto:${row.email}?subject=${subject}&body=${body}`
-    localStorage.setItem(sentKey(row.loanId), 'true')
-    setMessage(`Email sent to ${row.memberName}.`)
+    try {
+      const response = await apiFetch(`/reminders/${reminder.loanId}`, { method: 'POST' })
+      const result = await response.json().catch(() => null)
+      if (!response.ok) {
+        throw new Error(result?.message || 'Unable to send reminder')
+      }
+      await loadData(false)
+      setMessage(`Email sent to ${reminder.memberName}.`)
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : 'Unable to send reminder')
+    } finally {
+      setSending(false)
+    }
   }
 
-  function runDailyCheck() {
+  async function runDailyCheck() {
     if (reminders.length === 0) {
       setMessage('No open loans are due today.')
       return
     }
 
-    const recipients = reminders
-      .filter((row) => row.email && !isSent(row.loanId))
-      .map((row) => row.email)
-
-    if (recipients.length === 0) {
+    const pending = reminders.filter((reminder) => reminder.email && !isSent(reminder))
+    if (pending.length === 0) {
       setMessage('All due-date reminders have already been sent today.')
       return
     }
 
-    const subject = encodeURIComponent('Library book due today')
-    const body = encodeURIComponent(
-      reminders
-        .filter((row) => row.email && !isSent(row.loanId))
-        .map((row) => `${row.bookTitle} is due today. Please return it.`)
-        .join('\n'),
-    )
+    setSending(true)
+    setMessage('')
 
-    recipients.forEach((email) => {
-      const row = reminders.find((item) => item.email === email)
-      if (row) localStorage.setItem(sentKey(row.loanId), 'true')
-    })
-
-    window.location.href = `mailto:${encodeURIComponent(recipients.join(','))}?subject=${subject}&body=${body}`
-    setMessage(`Email sent to ${recipients.length} member${recipients.length === 1 ? '' : 's'}.`)
+    try {
+      const response = await apiFetch('/reminders', { method: 'POST' })
+      const result = await response.json().catch(() => null)
+      if (!response.ok) {
+        throw new Error(result?.message || 'Unable to send reminders')
+      }
+      await loadData(false)
+      const sent = typeof result?.sent === 'number' ? result.sent : pending.length
+      setMessage(sent === 0 ? 'No reminders were sent.' : `Email sent to ${sent} member${sent === 1 ? '' : 's'}.`)
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : 'Unable to send reminders')
+    } finally {
+      setSending(false)
+    }
   }
 
-  const sentCount = reminders.filter((row) => isSent(row.loanId)).length
+  const sentCount = useMemo(() => reminders.filter((reminder) => isSent(reminder)).length, [reminders])
+  const pendingCount = reminders.length - sentCount
 
   return (
     <div className="page reference-page">
@@ -151,14 +101,14 @@ export default function EmailsPage() {
 
       <section className="reference-stats emails-stats">
         <article><div><span>Reminders Prepared Today</span><strong>{sentCount} Emails</strong><small>Due today</small></div><div className="stat-symbol"><Mail size={19} /></div></article>
-        <article><div><span>Pending / Due Today</span><strong>{reminders.length - sentCount} Remaining</strong><small>Open loans due today</small></div><div className="stat-symbol amber"><Clock3 size={19} /></div></article>
-        <article><div><span>Email Integration Status</span><strong>Ready</strong><small>Uses the member email addresses</small></div><div className="stat-symbol green"><Mail size={19} /></div></article>
+        <article><div><span>Pending / Due Today</span><strong>{pendingCount} Remaining</strong><small>Open loans due today</small></div><div className="stat-symbol amber"><Clock3 size={19} /></div></article>
+        <article><div><span>Email Integration Status</span><strong>Ready</strong><small>Sends through the library mail service</small></div><div className="stat-symbol green"><Mail size={19} /></div></article>
       </section>
 
       <section className="reference-panel">
         <div className="reference-panel-header">
           <h2>Daily Email Reminder Log</h2>
-          <button className="outline-action" type="button" onClick={runDailyCheck} disabled={loading || reminders.length === 0}><RefreshCw size={15} />Send Daily Reminders</button>
+          <button className="outline-action" type="button" onClick={runDailyCheck} disabled={loading || sending || pendingCount === 0}><RefreshCw size={15} />Send Daily Reminders</button>
         </div>
 
         <div className="email-list-title"><strong>Due Today — {today}</strong></div>
@@ -172,16 +122,16 @@ export default function EmailsPage() {
             <table className="reference-table">
               <thead><tr><th>Loan ID</th><th>Member</th><th>Email Address</th><th>Book Title</th><th>Due Date</th><th>Message Preview</th><th>Status</th><th>Action</th></tr></thead>
               <tbody>
-                {reminders.map((row) => (
-                  <tr key={row.loanId}>
-                    <td>#{row.loanId}</td>
-                    <td>{row.memberName}</td>
-                    <td>{row.email || 'No email'}</td>
-                    <td>{row.bookTitle}</td>
-                    <td>{row.dueDate}</td>
-                    <td>{row.bookTitle} is due today. Please return it.</td>
-                    <td><span className={`pill ${isSent(row.loanId) ? 'green-pill' : ''}`}>{isSent(row.loanId) ? '✓ SENT' : 'PENDING'}</span></td>
-                    <td><button type="button" className="email-send-button" disabled={!row.email || isSent(row.loanId)} onClick={() => openEmail(row)}><Send size={13} />{isSent(row.loanId) ? 'Sent' : 'Send Email'}</button></td>
+                {reminders.map((reminder) => (
+                  <tr key={reminder.loanId}>
+                    <td>#{reminder.loanId}</td>
+                    <td>{reminder.memberName}</td>
+                    <td>{reminder.email || 'No email'}</td>
+                    <td>{reminder.bookTitle}</td>
+                    <td>{reminder.dueDate}</td>
+                    <td>{reminder.bookTitle} is due today. Please return it.</td>
+                    <td><span className={`pill ${isSent(reminder) ? 'green-pill' : ''}`}>{isSent(reminder) ? '✓ SENT' : 'PENDING'}</span></td>
+                    <td><button type="button" className="email-send-button" disabled={!reminder.email || isSent(reminder) || sending} onClick={() => sendOne(reminder)}><Send size={13} />{isSent(reminder) ? 'Sent' : 'Send Email'}</button></td>
                   </tr>
                 ))}
               </tbody>

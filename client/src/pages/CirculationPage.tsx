@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { BookOpen, Check, Eye, Search, X } from 'lucide-react'
 import { apiFetch } from '../api'
+import { localToday } from '../dates'
 import type { Book, Loan, Member } from '../types'
 
 export default function CirculationPage() {
@@ -73,7 +74,7 @@ export default function CirculationPage() {
       setMessage('Loan created successfully.')
       setBookId('')
       setMemberId('')
-      await loadAllOpenLoans(members)
+      await loadData()
       sessionStorage.removeItem('circulation_member_id')
       sessionStorage.removeItem('circulation_book_id')
     } catch (err) {
@@ -109,7 +110,7 @@ export default function CirculationPage() {
         return next
       })
       setMessage('Loan returned successfully.')
-      await loadAllOpenLoans(members)
+      await loadData()
     } catch (err) {
       setMessage(err instanceof Error ? err.message : 'Unable to return loan')
     }
@@ -158,7 +159,7 @@ export default function CirculationPage() {
     <div className="page">
       <div className="page-heading reference-heading">
         <div><h1>Circulation Desk & Loans</h1></div>
-        <time>{new Date().toISOString().slice(0, 10)}</time>
+        <time>{localToday()}</time>
       </div>
 
       <div className="circulation-grid">

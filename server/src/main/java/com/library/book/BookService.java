@@ -1,6 +1,7 @@
 package com.library.book;
 
 import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -21,16 +22,24 @@ public class BookService {
 	}
 
 	public Book create(BookRequest request) {
-		if (bookRepository.findByIsbn(request.getIsbn()).isPresent()) {
-			throw new ApiException(HttpStatus.CONFLICT, "ISBN already exists");
-		}
+		String isbn = resolveIsbn(request.getIsbn(), null);
 		Book book = new Book();
 		book.setTitle(request.getTitle());
 		book.setAuthor(request.getAuthor());
-		book.setIsbn(request.getIsbn());
+		book.setIsbn(isbn);
 		book.setTotalCopies(request.getTotalCopies());
 		book.setAvailableCopies(request.getTotalCopies());
 		return bookRepository.save(book);
+	}
+
+	public String nextIsbn() {
+		for (int attempt = 0; attempt < 50; attempt++) {
+			String isbn = buildIsbn();
+			if (bookRepository.findByIsbn(isbn).isEmpty()) {
+				return isbn;
+			}
+		}
+		throw new ApiException(HttpStatus.CONFLICT, "Unable to generate ISBN");
 	}
 
 	public List<Book> search(String query) {
@@ -47,18 +56,14 @@ public class BookService {
 
 	public Book update(Long id, BookRequest request) {
 		Book book = getById(id);
-		bookRepository.findByIsbn(request.getIsbn())
-				.filter(existing -> !existing.getId().equals(id))
-				.ifPresent(existing -> {
-					throw new ApiException(HttpStatus.CONFLICT, "ISBN already exists");
-				});
+		String isbn = resolveIsbn(request.getIsbn(), book);
 		int copiesOnLoan = book.getTotalCopies() - book.getAvailableCopies();
 		if (request.getTotalCopies() < copiesOnLoan) {
 			throw new ApiException(HttpStatus.CONFLICT, "Total copies cannot be less than copies on loan");
 		}
 		book.setTitle(request.getTitle());
 		book.setAuthor(request.getAuthor());
-		book.setIsbn(request.getIsbn());
+		book.setIsbn(isbn);
 		book.setTotalCopies(request.getTotalCopies());
 		book.setAvailableCopies(request.getTotalCopies() - copiesOnLoan);
 		return bookRepository.save(book);
@@ -72,6 +77,33 @@ public class BookService {
 		}
 		loanRepository.deleteByBook_Id(book.getId());
 		bookRepository.delete(book);
+	}
+
+	private String resolveIsbn(String requestedIsbn, Book existingBook) {
+		if (requestedIsbn == null || requestedIsbn.isBlank()) {
+			return existingBook == null ? nextIsbn() : existingBook.getIsbn();
+		}
+		String isbn = requestedIsbn.trim();
+		bookRepository.findByIsbn(isbn)
+				.filter(existing -> existingBook == null || !existing.getId().equals(existingBook.getId()))
+				.ifPresent(existing -> {
+					throw new ApiException(HttpStatus.CONFLICT, "ISBN already exists");
+				});
+		return isbn;
+	}
+
+	private String buildIsbn() {
+		String body = "978" + String.format("%09d", ThreadLocalRandom.current().nextLong(1_000_000_000L));
+		return body + isbnCheckDigit(body);
+	}
+
+	private char isbnCheckDigit(String twelveDigits) {
+		int sum = 0;
+		for (int i = 0; i < 12; i++) {
+			int digit = twelveDigits.charAt(i) - '0';
+			sum += (i % 2 == 0) ? digit : digit * 3;
+		}
+		return (char) ('0' + ((10 - (sum % 10)) % 10));
 	}
 
 }

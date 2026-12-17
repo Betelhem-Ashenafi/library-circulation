@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -39,8 +40,10 @@ public class LoanController {
 	}
 
 	@GetMapping("/api/members/{id}/loans")
-	public List<LoanResponse> openLoans(@PathVariable Long id) {
-		return loanService.openLoans(id);
+	public List<LoanResponse> memberLoans(
+			@PathVariable Long id,
+			@RequestParam(name = "all", defaultValue = "false") boolean all) {
+		return all ? loanService.memberLoans(id) : loanService.openLoans(id);
 	}
 
 }

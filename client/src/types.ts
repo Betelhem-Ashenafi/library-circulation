@@ -24,4 +24,15 @@ export type Loan = {
   dueDate: string
   returnedDate: string | null
   fee: number
+  reminderSentOn?: string | null
+}
+
+export type Reminder = {
+  loanId: number
+  memberId: number
+  memberName: string
+  email: string
+  bookTitle: string
+  dueDate: string
+  reminderSentOn: string | null
 }

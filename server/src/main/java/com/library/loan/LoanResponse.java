@@ -11,6 +11,7 @@ public class LoanResponse {
 	private final LocalDate dueDate;
 	private final LocalDate returnedDate;
 	private final int fee;
+	private final LocalDate reminderSentOn;
 
 	public LoanResponse(
 			Long id,
@@ -19,7 +20,8 @@ public class LoanResponse {
 			LocalDate borrowedDate,
 			LocalDate dueDate,
 			LocalDate returnedDate,
-			int fee) {
+			int fee,
+			LocalDate reminderSentOn) {
 		this.id = id;
 		this.bookId = bookId;
 		this.memberId = memberId;
@@ -27,6 +29,7 @@ public class LoanResponse {
 		this.dueDate = dueDate;
 		this.returnedDate = returnedDate;
 		this.fee = fee;
+		this.reminderSentOn = reminderSentOn;
 	}
 
 	public static LoanResponse from(Loan loan) {
@@ -37,7 +40,8 @@ public class LoanResponse {
 				loan.getBorrowedDate(),
 				loan.getDueDate(),
 				loan.getReturnedDate(),
-				loan.getFee());
+				loan.getFee(),
+				loan.getReminderSentOn());
 	}
 
 	public Long getId() {
@@ -66,6 +70,10 @@ public class LoanResponse {
 
 	public int getFee() {
 		return fee;
+	}
+
+	public LocalDate getReminderSentOn() {
+		return reminderSentOn;
 	}
 
 }

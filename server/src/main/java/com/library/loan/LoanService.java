@@ -20,7 +20,7 @@ import com.library.member.MemberStatus;
 public class LoanService {
 
 	private static final int LOAN_LIMIT = 3;
-	private static final int LOAN_DAYS = 14;
+	private static final int LOAN_DAYS = 2;
 
 	private final LoanRepository loanRepository;
 	private final BookRepository bookRepository;
@@ -92,7 +92,15 @@ public class LoanService {
 	@Transactional(readOnly = true)
 	public List<LoanResponse> openLoans(Long memberId) {
 		memberService.getById(memberId);
-		return loanRepository.findByMember_IdAndReturnedDateIsNull(memberId).stream()
+		return loanRepository.findOpenByMemberId(memberId).stream()
+				.map(LoanResponse::from)
+				.toList();
+	}
+
+	@Transactional(readOnly = true)
+	public List<LoanResponse> memberLoans(Long memberId) {
+		memberService.getById(memberId);
+		return loanRepository.findAllByMemberId(memberId).stream()
 				.map(LoanResponse::from)
 				.toList();
 	}

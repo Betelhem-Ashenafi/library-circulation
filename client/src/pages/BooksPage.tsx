@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { BookOpen, Check, Library, Plus, Search, Trash2, X, Pencil } from 'lucide-react'
 import { apiFetch } from '../api'
+import { localToday } from '../dates'
 import type { Book } from '../types'
 
 export default function BooksPage() {
@@ -93,7 +94,7 @@ export default function BooksPage() {
     <div className="page">
       <div className="page-heading reference-heading">
         <div><h1>Books Catalog Management</h1></div>
-        <time>{new Date().toISOString().slice(0, 10)}</time>
+        <time>{localToday()}</time>
       </div>
 
       <div className="table-toolbar">
@@ -136,6 +137,28 @@ function BookModal({ book, mode, onClose, onSave }: { book: Book | null; mode: '
   const [author, setAuthor] = useState(book?.author || '')
   const [isbn, setIsbn] = useState(book?.isbn || '')
   const [totalCopies, setTotalCopies] = useState(book?.totalCopies || 1)
+  const [isbnError, setIsbnError] = useState('')
+
+  useEffect(() => {
+    if (mode !== 'create') return
+
+    let cancelled = false
+    async function fillIsbn() {
+      try {
+        const response = await apiFetch('/books/next-isbn')
+        if (!response.ok) throw new Error('Unable to generate ISBN')
+        const data = await response.json()
+        if (!cancelled) setIsbn(data.isbn)
+      } catch (err) {
+        if (!cancelled) setIsbnError(err instanceof Error ? err.message : 'Unable to generate ISBN')
+      }
+    }
+
+    fillIsbn()
+    return () => {
+      cancelled = true
+    }
+  }, [mode])
 
   return (
     <div className="modal-backdrop">
@@ -144,8 +167,9 @@ function BookModal({ book, mode, onClose, onSave }: { book: Book | null; mode: '
         <form onSubmit={(event) => { event.preventDefault(); onSave({ title, author, isbn, totalCopies }) }}>
           <label>Title<input value={title} onChange={(event) => setTitle(event.target.value)} required /></label>
           <label>Author<input value={author} onChange={(event) => setAuthor(event.target.value)} required /></label>
-          <div className="form-grid"><label>ISBN<input value={isbn} onChange={(event) => setIsbn(event.target.value)} required /></label><label>Total copies<input type="number" min="1" value={totalCopies} onChange={(event) => setTotalCopies(Number(event.target.value))} required /></label></div>
-          <div className="modal-actions"><button type="button" className="secondary" onClick={onClose}>Cancel</button><button type="submit" className="primary"><Check size={16} />{mode === 'edit' ? 'Update book' : 'Save book'}</button></div>
+          <div className="form-grid"><label>ISBN<input value={isbn} readOnly placeholder={mode === 'create' ? 'Generating ISBN...' : ''} required /></label><label>Total copies<input type="number" min="1" value={totalCopies} onChange={(event) => setTotalCopies(Number(event.target.value))} required /></label></div>
+          {isbnError && <div className="form-error">{isbnError}</div>}
+          <div className="modal-actions"><button type="button" className="secondary" onClick={onClose}>Cancel</button><button type="submit" className="primary" disabled={mode === 'create' && !isbn}><Check size={16} />{mode === 'edit' ? 'Update book' : 'Save book'}</button></div>
         </form>
       </div>
     </div>

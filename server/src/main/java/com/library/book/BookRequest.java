@@ -11,7 +11,6 @@ public class BookRequest {
 	@NotBlank(message = "Author is required")
 	private String author;
 
-	@NotBlank(message = "ISBN is required")
 	private String isbn;
 
 	@Min(value = 1, message = "Total copies must be at least 1")
